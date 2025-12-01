@@ -1,0 +1,730 @@
+Историческое веб-приложение — инструкция по запуску и структуре проекта
+
+Этот проект — учебное веб-приложение для изучения истории:
+лента времени → короткие лекции → тесты → баллы и доска почёта.
+
+Стек:
+
+Фронтенд: React + Vite + Tailwind CSS
+
+Бэкенд: Node.js + Express
+
+Хранилище данных: в памяти сервера (без отдельной БД)
+
+1. Что нужно установить перед запуском
+
+Node.js (желательно версии 18+).
+
+npm обычно ставится вместе с Node.
+
+Проверить, что всё установлено:
+
+node -v
+npm -v
+
+2. Как запустить проект (шаг за шагом)
+
+Проект состоит из двух частей:
+
+backend — сервер (Node + Express)
+
+client — клиент (React + Vite)
+
+Нужно запустить две команды в двух терминалах.
+
+2.1. Скачиваем/распаковываем проект
+
+Пусть папка проекта называется, например:
+
+history-app/
+  backend/
+  client/
+  package.json   ← корневой для бэкенда
+  ...
+
+
+
+
+2.2. Установка зависимостей
+1) Зависимости бэкенда (корень проекта)
+
+В терминале, в корне проекта:
+
+cd history-app
+npm install
+
+
+Это подтянет зависимости для сервера (express, cors, nodemon и т.д.)
+Используется корневой package.json.
+
+2) Зависимости фронтенда (папка client)
+
+Отдельно установим зависимости клиентской части:
+
+cd client
+npm install
+
+
+После этого у тебя установлены все нужные библиотеки для React/Vite/Tailwind.
+
+2.3. Запуск бэкенда (Node + Express)
+
+Открой первый терминал.
+
+Перейди в корень проекта (там, где папка backend и файл package.json):
+
+cd history-app
+
+
+Запусти сервер:
+
+npm run dev
+
+
+(Ты писал, что переименовал скрипт server → dev, поэтому используем npm run dev.)
+
+Если всё в порядке, в терминале увидишь что-то вроде:
+
+✅ API сервер запущен: http://localhost:4000
+
+
+Очень важно: фронтенд стучится на http://localhost:4000.
+Это задаётся в файле client/src/config.js через константу API_URL.
+
+2.4. Запуск фронтенда (React + Vite)
+
+Открой второй терминал.
+
+Перейди в папку client:
+
+cd history-app/client
+
+
+Запусти фронтенд:
+
+npm run dev
+
+
+Vite покажет в терминале примерно это:
+
+Local:   http://localhost:5173/
+
+
+Перейди в браузере по адресу http://localhost:5173 — должен открыться сайт.
+
+Важно: Бэкенд и фронтенд должны работать одновременно:
+
+терминал 1 — npm run dev в корне (backend)
+
+терминал 2 — npm run dev в client (frontend)
+
+3. Структура проекта (общий обзор)
+
+Примерная структура:
+
+history-app/
+  backend/
+    server.js          ← Node/Express сервер, "мини-БД" в памяти
+  client/
+    index.html
+    package.json
+    postcss.config.js
+    tailwind.config.js
+    vite.config.js
+    /src
+      main.jsx        ← точка входа React
+      App.jsx         ← маршрутизация и общая разметка
+      config.js       ← API_URL для запросов на бэкенд
+      index.css       ← Tailwind + базовые стили
+
+      /assets         ← картинки для главной и других страниц
+        history-hero.jpg
+        history-ancient.jpg
+        history-medieval.jpg
+        history-modern.jpg
+
+      /components
+        Header.jsx     ← шапка сайта (навигация, кнопки)
+        Footer.jsx     ← подвал с фактами, выбором эпох и пасхалкой
+
+      /context
+        AuthContext.jsx ← контекст авторизации (логин/регистрация, текущий пользователь)
+
+      /pages
+        HomePage.jsx       ← главная страница
+        PeriodsPage.jsx    ← лента времени и материалы по эпохам
+        TestsPage.jsx      ← страница тестов
+        ProfilePage.jsx    ← страница профиля: регистрация, вход, результаты, доска почёта
+        AboutPage.jsx      ← страница «О проекте»
+
+4. Бэкенд: backend/server.js — что внутри
+
+Файл: backend/server.js — это один Express-сервер, который:
+
+слушает порт 4000
+
+принимает и отдаёт JSON
+
+хранит всё в памяти процесса (массивы)
+
+Основные части
+const express = require("express");
+const cors = require("cors");
+
+const app = express();
+const PORT = 4000;
+
+app.use(cors());
+app.use(express.json());
+
+
+cors() — позволяет фронтенду (с другого порта) обращаться к серверу.
+
+express.json() — парсит JSON в req.body.
+
+«Мини-БД» в памяти
+let users = []; // сюда сохраняются пользователи и их результаты тестов
+
+
+Структура пользователя примерно такая:
+
+{
+  id,          // строка-ид, используется также как "токен"
+  email,
+  password,    // в учебных целях без хеша
+  name,
+  totalPoints, // сумма набранных баллов
+  tests: [     // массив результатов тестов
+    {
+      id,
+      periodId,
+      periodName,
+      testId,
+      kind,      // mini / big
+      title,
+      correct,
+      total,
+      percent,
+      points,
+      createdAt
+    }
+  ]
+}
+
+Вспомогательные функции
+const createId = () =>
+  Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+const publicUser = (user) => ({
+  id: user.id,
+  email: user.email,
+  name: user.name,
+  totalPoints: user.totalPoints,
+  testsCount: user.tests.length,
+});
+
+const findUserByEmail = (email) => ...
+const findUserById = (id) => ...
+
+
+createId — простая генерация строкового ID.
+
+publicUser — обрезает лишние данные, чтобы не отдавать пароль.
+
+findUserByEmail / findUserById — поиск пользователя в users.
+
+Основные маршруты API
+
+Регистрация
+
+POST /api/auth/register
+
+Ожидает в req.body:
+
+{
+  "email": "user@example.com",
+  "password": "123456",
+  "name": "Имя"
+}
+
+
+Если всё ок, создаёт пользователя, добавляет его в users и возвращает:
+
+{
+  "token": "id-пользователя",
+  "user": {
+    "id": "...",
+    "email": "...",
+    "name": "...",
+    "totalPoints": 0,
+    "testsCount": 0
+  }
+}
+
+
+Вход
+
+POST /api/auth/login
+
+Проверяет email + password и возвращает:
+
+{
+  "token": "...",
+  "user": { ... }
+}
+
+
+Профиль пользователя
+
+GET /api/profile/:userId
+
+Возвращает данные пользователя и список его тестов.
+
+Доска почёта
+
+GET /api/leaderboard
+
+Сортирует users по totalPoints, отдаёт топ (например, 20).
+
+Сохранение результата теста
+
+POST /api/tests/submit
+
+Ожидает:
+
+{
+  "userId": "...",
+  "periodId": "ancient" | "middle-ages" | "modern",
+  "periodName": "...",
+  "testId": "...",
+  "kind": "mini" | "big",
+  "title": "Название теста",
+  "correct": 3,
+  "total": 5
+}
+
+
+Сервер:
+
+считает процент,
+
+считает набранные баллы (points = correct),
+
+добавляет запись в user.tests,
+
+увеличивает user.totalPoints.
+
+5. Фронтенд: как всё собрано
+5.1. Точка входа: client/src/main.jsx
+
+Главная точка, где:
+
+создаётся корневой React-компонент,
+
+подключается BrowserRouter,
+
+оборачивается всё в AuthProvider (контекст авторизации).
+
+Примерно:
+
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import App from "./App";
+import { AuthProvider } from "./context/AuthContext";
+import "./index.css";
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <BrowserRouter>
+    <AuthProvider>
+      <App />
+    </AuthProvider>
+  </BrowserRouter>
+);
+
+5.2. Основное приложение: client/src/App.jsx
+
+Здесь:
+
+подключается Header и Footer,
+
+настраиваются маршруты через react-router-dom:
+
+Примерно:
+
+import { Routes, Route } from "react-router-dom";
+import Header from "./components/Header";
+import Footer from "./components/Footer";
+import HomePage from "./pages/HomePage";
+import PeriodsPage from "./pages/PeriodsPage";
+import TestsPage from "./pages/TestsPage";
+import ProfilePage from "./pages/ProfilePage";
+import AboutPage from "./pages/AboutPage";
+
+function App() {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-6">
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/periods" element={<PeriodsPage />} />
+          <Route path="/tests" element={<TestsPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/about" element={<AboutPage />} />
+          {/* можно добавить NotFound */}
+        </Routes>
+      </main>
+      <Footer />
+    </div>
+  );
+}
+
+export default App;
+
+5.3. Конфиг API: client/src/config.js
+
+Очень простой файл, одна константа:
+
+export const API_URL = "http://localhost:4000";
+
+
+Если backend будет на другом домене/порту — поменять здесь.
+
+5.4. Контекст авторизации: client/src/context/AuthContext.jsx
+
+Задача: единое место, где хранится:
+
+текущий пользователь (user),
+
+флаг авторизации (isAuthenticated),
+
+функции:
+
+register(email, password, name)
+
+login(email, password)
+
+logout()
+
+Примерно внутри:
+
+useState — для хранения user.
+
+useEffect — чтобы при загрузке страницы попробовать восстановить пользователя из localStorage или по сохранённому token.
+
+fetch — запросы на backend (/api/auth/register, /api/auth/login, /api/profile/...).
+
+Компоненты потом вызывают const { user, isAuthenticated, login, register } = useAuth();.
+
+5.5. Шапка: client/src/components/Header.jsx
+
+Логотип/название проекта.
+
+Кнопки навигации: Главная, Периоды, Тесты, О проекте, Профиль.
+
+Кнопка «Войти и зарегистрироваться» ведёт на /profile.
+
+Подсветка активной страницы (через useLocation или NavLink).
+
+Реагирует на авторизацию: может показывать, что пользователь вошёл.
+
+Используемые React-фичи:
+
+useState для управления, например, мобильным меню (если сделано).
+
+Link/NavLink из react-router-dom.
+
+5.6. Подвал: client/src/components/Footer.jsx
+
+То, что мы только что допилили:
+
+Колонка навигации (ссылки на основные страницы).
+
+Колонка «выбор эпохи» — кнопки эпох, описание выбранной.
+
+Колонка с «фактом дня» — переключение кнопками:
+
+Следующий факт
+
+Случайный факт
+
+Маленькая пасхалка:
+
+почти незаметный значок ⋆ внизу;
+
+если несколько раз на него нажать — появляется скрытое сообщение.
+
+Используемое:
+
+useState — для:
+
+выбранной эпохи (selectedEraId),
+
+текущего факта (factIndex),
+
+состояний пасхалки (secretClicks, showSecret).
+
+5.7. Главная страница: client/src/pages/HomePage.jsx
+
+Задачи:
+
+Приветствие пользователя (герой блок).
+
+Краткое описание, что можно делать на сайте.
+
+Превью ленты времени:
+
+три эпохи (Древний мир, Средневековье, Новейшее время),
+
+при выборе эпохи меняется текст и картинка.
+
+Блок «знаешь ли ты, что…» — мини-факты по кнопке.
+
+Пояснение, как устроено обучение:
+
+Лекции
+
+Тесты
+
+Профиль и доска почёта.
+
+Кнопки «что делать дальше»: ссылках на /periods, /tests, /profile.
+
+Используемые React-фичи:
+
+useState — для активной эпохи, текущего факта.
+
+useAuth — чтобы показать имя/почту пользователя, если он вошёл.
+
+5.8. Лента времени: client/src/pages/PeriodsPage.jsx
+
+(Код ты уже делал раньше, идея такая:)
+
+интерактивная «линия времени» с движущимся ползунком/шариком;
+
+при смене положения:
+
+меняется выбранный период (Древний мир / Средневековье / Новейшее время);
+
+показываются карточки с:
+
+кратким описанием периода;
+
+лекционным материалом (по 4 на период);
+
+кнопками для перехода к тестам этого периода (Link на /tests с state).
+
+Используемое:
+
+useState — для положения ползунка и активной эпохи.
+
+useMemo / логика сопоставления времени → период.
+
+Link c state, чтобы передать в TestsPage periodId и materialId.
+
+5.9. Страница тестов: client/src/pages/TestsPage.jsx
+
+Самая «умная» страница:
+
+локальный объект testsData:
+
+на каждый период: 4 мини-теста + 1 большой тест;
+
+у каждого: lecture, questions[], варианты ответов.
+
+режимы:
+
+"lecture" — показывается текст лекции,
+
+"quiz" — вопросы,
+
+"result" — результат.
+
+Поддерживает:
+
+Выбор периода (слева сверху).
+
+Выбор теста (minis / big test).
+
+Прохождение теста:
+
+отвечает на вопросы;
+
+счётчик, все ли ответы заполнены;
+
+кнопка «Показать результат».
+
+Итог:
+
+считает правильные ответы;
+
+считает процент;
+
+определяет “уровень” (Новичок / Уверенный / Гуру).
+
+Интеграция с профилем:
+
+если пользователь не авторизован → лекции видно, но тесты заблокированы;
+
+если авторизован:
+
+при завершении теста отправляется запрос:
+POST /api/tests/submit на backend;
+
+backend сохраняет результаты и обновляет totalPoints.
+
+Используемые функции/хуки:
+
+useLocation — чтобы поймать state (например, с выбранным periodId из других страниц).
+
+useAuth — знать, залогинен ли пользователь и его user.id.
+
+useState — очень активно:
+
+selectedPeriodId, selectedTestKind, selectedTestId,
+
+mode, answers, result,
+
+savingResult, resultSaved, saveError.
+
+Асинхронная функция handleFinishQuiz с async/await — отправляет результат на сервер.
+
+5.10. Профиль: client/src/pages/ProfilePage.jsx
+
+Функционал:
+
+Блок регистрации: email + пароль + имя.
+
+Блок входа: email + пароль.
+
+После успешного входа:
+
+в AuthContext сохраняется пользователь + «токен»;
+
+отображается информация профиля:
+
+email / имя,
+
+количество тестов,
+
+сумма баллов (totalPoints).
+
+Отдельный блок доски почёта:
+
+делает запрос GET /api/leaderboard,
+
+показывает список пользователей с наибольшим количеством баллов и их места.
+
+Используемые штуки:
+
+useAuth — для вызова register, login, logout, получения user.
+
+useEffect — чтобы при открытии страницы загрузить профиль и/или доску почёта.
+
+fetch — для запросов к серверу.
+
+5.11. Страница «О проекте»: client/src/pages/AboutPage.jsx
+
+Длинная, «залипательная» страница:
+
+объясняет:
+
+цель проекта,
+
+для кого он,
+
+какой стек используется,
+
+как устроена педагогика (лекции → тесты → баллы).
+
+интерактивы:
+
+выбор «настроения» (устал / нормально / боевой режим) → подсказка, с чего лучше начать;
+
+FAQ с аккордеоном;
+
+рандомные исторические факты;
+
+пасхалка: кнопка «режим разработчика» появляется после нескольких кликов.
+
+Используемое:
+
+useState — для:
+
+настроения,
+
+открытого FAQ,
+
+пасхалки (клики/режим разработчика),
+
+текущего факта.
+
+6. Важные моменты для понимания
+
+Нет реальной БД
+Всё хранится в массиве users в памяти сервера (backend/index.js).
+Поэтому:
+
+при перезапуске Node все данные (пользователи, результаты тестов) пропадают;
+
+это нормально для учебного/демо-проекта.
+
+Авторизация упрощена
+
+Пароли хранятся в открытом виде (в продакшене так нельзя).
+
+В качестве «токена» используется user.id.
+
+Всё сделано для демонстрации концепции: контекст на фронте + минимальный сервер.
+
+Два npm run dev
+
+Один в корне — для бэкенда (Express + nodemon).
+
+Второй в client — для фронтенда (Vite).
+
+7. Частые проблемы и решения
+
+1. Бекенд не стартует
+
+Проверь, что ты в корне проекта:
+
+cd history-app
+npm run dev
+
+
+Если пишет Cannot find module 'backend/index.js':
+
+проверь, что файл реально лежит в backend/index.js;
+
+в package.json скрипт dev должен быть примерно таким:
+
+"scripts": {
+  "dev": "nodemon backend/index.js"
+}
+
+
+2. Фронтенд показывает белый экран
+
+Открой DevTools → вкладка Console:
+
+если пишет Failed to fetch на http://localhost:4000/... — убедись, что бекенд запущен;
+
+если пишет Module not found '../assets/...' — проверь, что картинки лежат в client/src/assets и пути совпадают.
+
+3. Ничего не сохраняется в профиле
+
+Напоминаем: данные живут только пока работает сервер.
+
+Если сервер перезапустить — всё «обнуляется».
+
+Для демонстрации проекта достаточно:
+
+зарегистрироваться заново,
+
+пройти пару тестов,
+
+показать доску почёта.
+-----------------------------
+
